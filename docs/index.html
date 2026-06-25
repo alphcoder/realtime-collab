@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CollabBoard — live demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d0d14;--surface:#14141d;--col:#181823;--card:#1f1f2b;--border:rgba(255,255,255,.07);--text:#ecedf2;--dim:#8b8ba0;--accent:#8b5cf6}
+body{background:var(--bg);color:var(--text);font-family:'Onest',system-ui,sans-serif;-webkit-font-smoothing:antialiased;height:100vh;overflow:hidden}
+.app{height:100vh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:1.25rem;padding:.85rem 1.5rem;border-bottom:1px solid var(--border)}
+.brand{font-weight:700}.brand span{color:var(--accent)}
+.board-name{color:var(--dim);font-size:.9rem}
+.right{margin-left:auto;display:flex;align-items:center;gap:1rem}
+.roster{display:flex}
+.avatar{width:28px;height:28px;border-radius:50%;margin-left:-8px;display:grid;place-items:center;font-size:.75rem;font-weight:600;color:#fff;border:2px solid var(--bg)}
+.status{font-size:.7rem;padding:.2rem .6rem;border-radius:99px;background:rgba(46,177,127,.15);color:#51d6a0;display:flex;align-items:center;gap:.35rem}
+.dot{width:6px;height:6px;border-radius:50%;background:#51d6a0;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.banner{font-size:.72rem;color:var(--dim);background:var(--surface);border-bottom:1px solid var(--border);padding:.5rem 1.5rem}
+.banner b{color:var(--accent)}
+.surface{position:relative;flex:1;overflow:auto;padding:1.5rem}
+.columns{display:flex;gap:1rem;align-items:flex-start;min-height:100%}
+.column{background:var(--col);border:1px solid var(--border);border-radius:14px;width:280px;flex-shrink:0;padding:.85rem}
+.column.dragover{border-color:var(--accent);background:rgba(139,92,246,.06)}
+.column-head{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:.85rem;margin-bottom:.85rem}
+.count{color:var(--dim);font-size:.7rem;background:var(--card);padding:.1rem .5rem;border-radius:99px}
+.cards{display:flex;flex-direction:column;gap:.6rem;min-height:8px}
+.card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.7rem .8rem;cursor:grab;transition:border-color .2s,transform .25s,box-shadow .3s;animation:pop .3s ease}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+.card:hover{border-color:rgba(139,92,246,.4)}
+.card.flash{border-color:var(--accent);box-shadow:0 0 0 2px rgba(139,92,246,.3)}
+.card-title{font-size:.85rem;line-height:1.4}
+.card-tag{display:inline-block;margin-top:.45rem;font-size:.62rem;color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--border);padding:.1rem .45rem;border-radius:99px}
+.card-del{position:absolute;top:.4rem;right:.5rem;background:none;border:none;color:var(--dim);cursor:pointer;font-size:1rem;opacity:0;transition:opacity .2s}
+.card:hover .card-del{opacity:1}.card-del:hover{color:#e8809a}
+.add-card{width:100%;margin-top:.6rem;padding:.5rem;background:none;border:1px dashed var(--border);color:var(--dim);font-size:.8rem;border-radius:8px;cursor:pointer;font-family:inherit;transition:all .2s}
+.add-card:hover{color:var(--text);border-color:var(--accent)}
+.cursor{position:absolute;pointer-events:none;transform:translate(-2px,-2px);transition:left .35s cubic-bezier(.22,1,.36,1),top .35s cubic-bezier(.22,1,.36,1);z-index:20}
+.cursor-label{position:absolute;left:14px;top:14px;font-size:.65rem;color:#fff;padding:.1rem .4rem;border-radius:6px;white-space:nowrap}
+.toast-wrap{position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:.4rem;z-index:40;align-items:center}
+.toast{background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:.45rem 1rem;font-size:.75rem;display:flex;align-items:center;gap:.5rem;animation:slide .3s ease}
+@keyframes slide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.toast .who{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:.6rem;font-weight:600;color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">Collab<span>Board</span></div>
+    <div class="board-name">Sprint 14 — Product</div>
+    <div class="right">
+      <div class="roster" id="roster"></div>
+      <span class="status"><span class="dot"></span>live</span>
+    </div>
+  </header>
+  <div class="banner">Демо: <b>боты-коллабораторы</b> двигают карточки и курсоры в реальном времени. Перетаскивай карточки сам — в реальной версии это синхронизируется между всеми по WebSocket.</div>
+  <main class="surface" id="surface">
+    <div class="columns" id="columns"></div>
+  </main>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+const USERS=[
+  {id:'you',name:'You',color:'#8b5cf6'},
+  {id:'anna',name:'Anna',color:'#b15f2c'},
+  {id:'mike',name:'Mike',color:'#2c7fb1'},
+  {id:'lena',name:'Lena',color:'#2cb17f'},
+];
+const COLS=[{id:'todo',title:'To Do'},{id:'doing',title:'In Progress'},{id:'done',title:'Done'}];
+let cards=[
+  {id:'c1',col:'todo',title:'Дизайн онбординга',tag:'design'},
+  {id:'c2',col:'todo',title:'Схема БД для биллинга',tag:'backend'},
+  {id:'c3',col:'todo',title:'Иконки для дашборда',tag:'design'},
+  {id:'c4',col:'doing',title:'WebSocket fan-out через Redis',tag:'backend'},
+  {id:'c5',col:'doing',title:'Drag-and-drop карточек',tag:'frontend'},
+  {id:'c6',col:'done',title:'Настроить CI/CD',tag:'devops'},
+  {id:'c7',col:'done',title:'Auth по JWT',tag:'backend'},
+];
+let seq=8;
+const NEW_TITLES=['Рефактор стора','E2E-тесты','Оптимизация запросов','Темная тема','Экспорт в CSV','Rate limiting','Webhook-уведомления'];
+
+const rosterEl=document.getElementById('roster');
+USERS.forEach(u=>{
+  const a=document.createElement('span');a.className='avatar';a.style.background=u.color;
+  a.textContent=u.name[0];a.title=u.id==='you'?'You':u.name;rosterEl.appendChild(a);
+});
+
+const columnsEl=document.getElementById('columns');
+function render(){
+  columnsEl.innerHTML='';
+  COLS.forEach(col=>{
+    const list=cards.filter(c=>c.col===col.id);
+    const sec=document.createElement('section');sec.className='column';sec.dataset.col=col.id;
+    sec.innerHTML=`<div class="column-head"><span>${col.title}</span><span class="count">${list.length}</span></div>`;
+    const wrap=document.createElement('div');wrap.className='cards';
+    list.forEach(c=>{
+      const el=document.createElement('article');el.className='card';el.draggable=true;el.dataset.id=c.id;
+      el.innerHTML=`<div class="card-title">${c.title}</div><span class="card-tag">${c.tag}</span><button class="card-del" title="Delete">×</button>`;
+      el.querySelector('.card-del').onclick=()=>{cards=cards.filter(x=>x.id!==c.id);render();};
+      el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',c.id));
+      wrap.appendChild(el);
+    });
+    sec.appendChild(wrap);
+    const add=document.createElement('button');add.className='add-card';add.textContent='+ Add card';
+    add.onclick=()=>{const t=prompt('Card title');if(t){cards.push({id:'c'+(seq++),col:col.id,title:t,tag:'new'});render();}};
+    sec.appendChild(add);
+    sec.addEventListener('dragover',e=>{e.preventDefault();sec.classList.add('dragover');});
+    sec.addEventListener('dragleave',()=>sec.classList.remove('dragover'));
+    sec.addEventListener('drop',e=>{e.preventDefault();sec.classList.remove('dragover');
+      const id=e.dataTransfer.getData('id');const card=cards.find(x=>x.id===id);
+      if(card){card.col=col.id;render();}});
+    columnsEl.appendChild(sec);
+  });
+}
+render();
+
+// ── simulated remote cursors ──
+const surface=document.getElementById('surface');
+const cursors={};
+USERS.filter(u=>u.id!=='you').forEach(u=>{
+  const c=document.createElement('div');c.className='cursor';c.style.color=u.color;
+  c.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" stroke="#fff" stroke-width="1" d="M5 3l16 8-7 2-2 7-7-17z"/></svg><span class="cursor-label" style="background:${u.color}">${u.name}</span>`;
+  surface.appendChild(c);cursors[u.id]={el:c,x:Math.random()*80+5,y:Math.random()*60+10};
+});
+function moveCursors(){
+  Object.values(cursors).forEach(cur=>{
+    cur.x+=(Math.random()-.5)*30;cur.y+=(Math.random()-.5)*30;
+    cur.x=Math.max(2,Math.min(92,cur.x));cur.y=Math.max(5,Math.min(85,cur.y));
+    cur.el.style.left=cur.x+'%';cur.el.style.top=cur.y+'%';
+  });
+}
+setInterval(moveCursors,900);moveCursors();
+
+// ── toasts ──
+function toast(user,text){
+  const t=document.createElement('div');t.className='toast';
+  t.innerHTML=`<span class="who" style="background:${user.color}">${user.name[0]}</span><span><b>${user.name}</b> ${text}</span>`;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>t.remove(),3200);
+}
+
+// ── bot activity: move/add cards ──
+function flash(id){const el=columnsEl.querySelector(`[data-id="${id}"]`);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),900);}}
+function botTick(){
+  const bots=USERS.filter(u=>u.id!=='you');
+  const bot=bots[Math.floor(Math.random()*bots.length)];
+  const r=Math.random();
+  if(r<0.55 && cards.length){
+    const card=cards[Math.floor(Math.random()*cards.length)];
+    const order=['todo','doing','done'];const i=order.indexOf(card.col);
+    const next=order[Math.min(i+1,2)];
+    if(next!==card.col){card.col=next;render();flash(card.id);
+      toast(bot,`переместил «${card.title.slice(0,22)}…» → ${COLS.find(c=>c.id===next).title}`);}
+  } else if(r<0.8){
+    const title=NEW_TITLES[Math.floor(Math.random()*NEW_TITLES.length)];
+    const id='c'+(seq++);cards.push({id,col:'todo',title,tag:'new'});render();flash(id);
+    toast(bot,`добавил карточку «${title}»`);
+  } else {
+    toast(bot,'открыл доску');
+  }
+}
+setInterval(botTick,2600);
+</script>
+</body>
+</html>

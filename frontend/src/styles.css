@@ -1,0 +1,104 @@
+:root {
+  --bg: #0d0d14;
+  --surface: #14141d;
+  --col: #181823;
+  --card: #1f1f2b;
+  --border: rgba(255, 255, 255, 0.07);
+  --text: #ecedf2;
+  --dim: #8b8ba0;
+  --accent: #8b5cf6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Onest", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.loading { display: grid; place-items: center; height: 100vh; color: var(--dim); }
+
+.app { height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: 0.85rem 1.5rem; border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; }
+.brand span { color: var(--accent); }
+.board-name { color: var(--dim); font-size: 0.9rem; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+.status { font-size: 0.7rem; padding: 0.2rem 0.6rem; border-radius: 99px; }
+.status.on { background: rgba(46, 177, 127, 0.15); color: #51d6a0; }
+.status.off { background: rgba(224, 90, 125, 0.15); color: #e8809a; }
+
+.roster { display: flex; }
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%; margin-left: -8px;
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 600;
+  color: #fff; border: 2px solid var(--bg);
+}
+
+.surface { position: relative; flex: 1; overflow: auto; padding: 1.5rem; }
+.columns { display: flex; gap: 1rem; align-items: flex-start; min-height: 100%; }
+.column {
+  background: var(--col); border: 1px solid var(--border);
+  border-radius: 14px; width: 280px; flex-shrink: 0; padding: 0.85rem;
+}
+.column-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: 600; font-size: 0.85rem; margin-bottom: 0.85rem;
+}
+.count { color: var(--dim); font-size: 0.7rem; background: var(--card);
+  padding: 0.1rem 0.5rem; border-radius: 99px; }
+.cards { display: flex; flex-direction: column; gap: 0.6rem; min-height: 8px; }
+.card {
+  position: relative; background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.7rem 0.8rem; cursor: grab;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.card:hover { border-color: rgba(139, 92, 246, 0.4); }
+.card:active { cursor: grabbing; transform: scale(0.99); }
+.card-title { font-size: 0.85rem; line-height: 1.4; }
+.card-desc { font-size: 0.75rem; color: var(--dim); margin-top: 0.3rem; }
+.card-del {
+  position: absolute; top: 0.4rem; right: 0.5rem; background: none;
+  border: none; color: var(--dim); cursor: pointer; font-size: 1rem;
+  opacity: 0; transition: opacity 0.2s;
+}
+.card:hover .card-del { opacity: 1; }
+.card-del:hover { color: #e8809a; }
+
+.add-card, .add-column, .composer button {
+  font-family: inherit; cursor: pointer; border-radius: 8px;
+}
+.add-card {
+  width: 100%; margin-top: 0.6rem; padding: 0.5rem; background: none;
+  border: 1px dashed var(--border); color: var(--dim); font-size: 0.8rem;
+  transition: all 0.2s;
+}
+.add-card:hover { color: var(--text); border-color: var(--accent); }
+.add-column {
+  width: 200px; flex-shrink: 0; padding: 0.7rem; background: none;
+  border: 1px dashed var(--border); color: var(--dim); border-radius: 14px;
+}
+.add-column:hover { color: var(--text); border-color: var(--accent); }
+
+.composer textarea {
+  width: 100%; resize: vertical; min-height: 60px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+  font-family: inherit; font-size: 0.82rem; padding: 0.6rem; margin-top: 0.6rem;
+  outline: none;
+}
+.composer textarea:focus { border-color: var(--accent); }
+.composer-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.composer button { padding: 0.4rem 0.9rem; border: none; background: var(--accent);
+  color: #fff; font-size: 0.78rem; }
+.composer button.ghost { background: var(--card); color: var(--dim); }
+
+.cursor {
+  position: absolute; pointer-events: none; transform: translate(-2px, -2px);
+  transition: left 0.08s linear, top 0.08s linear; z-index: 20;
+}
+.cursor-label {
+  position: absolute; left: 14px; top: 14px; font-size: 0.65rem; color: #fff;
+  padding: 0.1rem 0.4rem; border-radius: 6px; white-space: nowrap;
+}
